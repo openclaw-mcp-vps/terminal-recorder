@@ -1,0 +1,32 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0D1117"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="150" y1="120" x2="950" y2="520" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34D399" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#22C55E" stop-opacity="0.05"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="72" y="72" width="1056" height="486" rx="24" fill="#0B1220" stroke="#1F2937" stroke-width="2"/>
+  <rect x="72" y="72" width="1056" height="486" rx="24" fill="url(#accent)"/>
+
+  <g opacity="0.95">
+    <rect x="112" y="130" width="976" height="36" rx="10" fill="#0F172A"/>
+    <circle cx="136" cy="148" r="6" fill="#FB7185"/>
+    <circle cx="156" cy="148" r="6" fill="#FACC15"/>
+    <circle cx="176" cy="148" r="6" fill="#4ADE80"/>
+    <text x="212" y="153" fill="#94A3B8" font-family="JetBrains Mono, monospace" font-size="16">terminal-recorder session.cast</text>
+
+    <text x="132" y="225" fill="#34D399" font-family="JetBrains Mono, monospace" font-size="26">$ tr record --title "Launch demo"</text>
+    <text x="132" y="274" fill="#E2E8F0" font-family="JetBrains Mono, monospace" font-size="22">✓ Captured asciinema cast</text>
+    <text x="132" y="318" fill="#E2E8F0" font-family="JetBrains Mono, monospace" font-size="22">✓ Rendered GIF + MP4</text>
+    <text x="132" y="362" fill="#E2E8F0" font-family="JetBrains Mono, monospace" font-size="22">✓ Uploaded to hosted share URL</text>
+
+    <text x="132" y="456" fill="#F8FAFC" font-family="Space Grotesk, Arial, sans-serif" font-weight="700" font-size="56">Terminal Recorder</text>
+    <text x="132" y="502" fill="#94A3B8" font-family="Space Grotesk, Arial, sans-serif" font-size="28">One-command CLI demo recording for devtool teams</text>
+  </g>
+</svg>
