@@ -1,0 +1,10 @@
+[package]
+name = "tr"
+version = "0.1.0"
+edition = "2021"
+description = "Terminal Recorder CLI"
+
+[dependencies]
+chrono = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "multipart", "rustls-tls"] }
+serde_json = "1"

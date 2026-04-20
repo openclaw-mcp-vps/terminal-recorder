@@ -11,24 +11,23 @@ NICHE: developer-productivity
 PRICE: $$5/mo unlimited recordings/mo
 
 ARCHITECTURE SPEC:
-A Next.js web app with a downloadable CLI that records terminal sessions and uploads them to a hosted platform. The CLI captures terminal output as asciinema format, converts to GIF/MP4, and auto-uploads to the web platform for sharing with 30-day free retention.
+A Next.js web app with a downloadable CLI that records terminal sessions locally, uploads recordings to cloud storage, and provides hosted playback pages. The CLI handles recording/conversion while the web app manages user accounts, file hosting, and payment processing.
 
 PLANNED FILES:
 - app/page.tsx
 - app/dashboard/page.tsx
 - app/api/upload/route.ts
-- app/api/recordings/route.ts
 - app/api/webhooks/lemonsqueezy/route.ts
-- cli/src/record.js
-- cli/src/upload.js
-- cli/package.json
-- components/RecordingPlayer.tsx
-- components/PricingTable.tsx
-- lib/auth.ts
-- lib/lemonsqueezy.ts
+- app/r/[id]/page.tsx
+- components/recorder-cli.tsx
+- components/pricing.tsx
 - lib/storage.ts
+- lib/lemonsqueezy.ts
+- cli/src/main.rs
+- cli/src/recorder.rs
+- cli/src/upload.rs
 
-DEPENDENCIES: next, tailwindcss, next-auth, @lemonsqueezy/lemonsqueezy.js, asciinema-player, aws-sdk, ffmpeg-static, commander, axios, prisma, @prisma/client
+DEPENDENCIES: next, tailwindcss, @lemonsqueezy/lemonsqueezy.js, @supabase/supabase-js, asciinema-player, framer-motion, lucide-react, zod, jose
 
 REQUIREMENTS:
 - Next.js 15 with App Router (app/ directory)

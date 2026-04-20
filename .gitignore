@@ -1,8 +1,6 @@
 .next
 node_modules
 .env
-.env.local
-data/recordings.json
-data/orders.json
-data/storage
-.DS_Store
+.data
+*.log
+cli/target

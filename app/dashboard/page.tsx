@@ -1,127 +1,148 @@
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import Link from "next/link";
-import { AccessClaimForm } from "@/components/AccessClaimForm";
-import { PricingTable } from "@/components/PricingTable";
-import { RecordingPlayer } from "@/components/RecordingPlayer";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ACCESS_COOKIE_NAME, verifyAccessToken } from "@/lib/auth";
-import { getCheckoutUrl } from "@/lib/lemonsqueezy";
-import { listRecordingsByOwner, toPublicRecording } from "@/lib/storage";
+import { ExternalLink, Lock, Video } from "lucide-react";
 
-function toOrigin(headerBag: Headers) {
-  const host = headerBag.get("x-forwarded-host") ?? headerBag.get("host") ?? "localhost:3000";
-  const proto = headerBag.get("x-forwarded-proto") ?? "http";
-  return `${proto}://${host}`;
-}
+import { Pricing } from "@/components/pricing";
+import { RecorderCli } from "@/components/recorder-cli";
+import { Button } from "@/components/ui/button";
+import { signAccessToken, verifyAccessToken } from "@/lib/lemonsqueezy";
+import { listRecordingsByOwner } from "@/lib/storage";
 
 export default async function DashboardPage() {
-  const cookieBag = await cookies();
-  const headerBag = await headers();
-  const origin = toOrigin(headerBag);
-  const token = cookieBag.get(ACCESS_COOKIE_NAME)?.value;
-  const grant = verifyAccessToken(token);
-  const checkoutUrl = getCheckoutUrl();
+  const cookieStore = await cookies();
+  const token = cookieStore.get("tr_access")?.value;
+  const claims = token ? await verifyAccessToken(token) : null;
 
-  if (!grant) {
+  if (!claims) {
     return (
-      <main className="mx-auto min-h-screen max-w-5xl px-6 py-16">
-        <h1 className="text-4xl font-bold text-slate-100">Dashboard Locked</h1>
-        <p className="mt-4 max-w-3xl text-slate-300">
-          Terminal Recorder hosting is protected by a purchase-validated cookie. Complete checkout, then unlock this browser with
-          your order ID and checkout email.
-        </p>
+      <main className="mx-auto min-h-screen w-full max-w-5xl px-4 py-12 md:px-6">
+        <section className="rounded-2xl border border-slate-800 bg-slate-950/70 p-6 md:p-8">
+          <p className="inline-flex items-center gap-2 rounded-full border border-amber-700/40 bg-amber-900/20 px-3 py-1 text-xs font-semibold text-amber-300">
+            <Lock className="h-3.5 w-3.5" />
+            Upload dashboard locked
+          </p>
+          <h1 className="mt-4 text-3xl font-bold text-slate-50">Unlock hosted recordings</h1>
+          <p className="mt-3 max-w-2xl text-sm text-slate-300 md:text-base">
+            Purchase Pro, then paste your Lemon Squeezy order ID and checkout email to activate cookie-based access on
+            this browser.
+          </p>
+
+          <form
+            action="/api/entitlements"
+            method="post"
+            className="mt-6 grid gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 md:grid-cols-3"
+          >
+            <label className="flex flex-col gap-1 text-xs text-slate-400 md:col-span-1">
+              Checkout Email
+              <input
+                type="email"
+                name="email"
+                required
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none ring-emerald-500/50 transition focus:ring"
+                placeholder="you@company.com"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-slate-400 md:col-span-1">
+              Order ID
+              <input
+                type="text"
+                name="orderId"
+                required
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none ring-emerald-500/50 transition focus:ring"
+                placeholder="123456"
+              />
+            </label>
+            <Button type="submit" className="h-fit self-end rounded-lg" size="default">
+              Activate Access
+            </Button>
+          </form>
+        </section>
 
         <div className="mt-8">
-          <PricingTable checkoutUrl={checkoutUrl} />
+          <Pricing compact />
         </div>
-
-        <AccessClaimForm />
       </main>
     );
   }
 
-  const recordings = await listRecordingsByOwner(grant.email);
-  const rows = recordings.map((recording) => toPublicRecording(recording, origin));
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? origin;
+  const uploadToken = await signAccessToken(
+    {
+      email: claims.email,
+      orderId: claims.orderId,
+      plan: claims.plan
+    },
+    "12h"
+  );
+
+  const recordings = await listRecordingsByOwner(claims.email);
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
   return (
-    <main className="mx-auto min-h-screen max-w-6xl px-6 py-14">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-4xl font-bold text-slate-100">Your Recordings</h1>
-          <p className="mt-2 text-slate-300">
-            Logged in as <span className="font-semibold text-emerald-300">{grant.email}</span> on the {grant.plan} plan.
-          </p>
+    <main className="mx-auto min-h-screen w-full max-w-5xl px-4 py-12 md:px-6">
+      <section className="rounded-2xl border border-slate-800 bg-slate-950/70 p-6 md:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-300">Plan: {claims.plan}</p>
+            <h1 className="mt-1 text-3xl font-bold text-slate-50">Recorder Dashboard</h1>
+          </div>
+          <Link
+            href="/"
+            className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-slate-500"
+          >
+            Back to Landing
+          </Link>
         </div>
-        <Link href="/">
-          <Button variant="secondary">Back to landing page</Button>
-        </Link>
-      </div>
 
-      <Card className="mt-8">
-        <CardHeader>
-          <CardTitle className="text-slate-100">CLI Upload Token</CardTitle>
-          <CardDescription>
-            Use this bearer token to upload recordings from your terminal. Keep it private; it grants upload access.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <pre className="overflow-x-auto rounded-lg border border-slate-800 bg-black/70 p-4 font-mono text-xs text-emerald-200 sm:text-sm">
-            <code>{`export TR_ACCESS_TOKEN="${token}"
-tr record --server "${appUrl}"`}</code>
-          </pre>
-        </CardContent>
-      </Card>
+        <p className="mt-3 text-sm text-slate-400">
+          Authenticated as {claims.email}. Upload API access is unlocked in this browser via a signed HTTP-only cookie.
+        </p>
 
-      {rows.length === 0 ? (
-        <Card className="mt-8">
-          <CardHeader>
-            <CardTitle className="text-slate-100">No recordings yet</CardTitle>
-            <CardDescription>
-              Run <code className="rounded bg-slate-800 px-2 py-1">tr record --server {appUrl}</code> to publish your first
-              session.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      ) : (
-        <section className="mt-8 grid gap-6">
-          {rows.map((recording) => (
-            <Card key={recording.id}>
-              <CardHeader>
-                <CardTitle className="text-slate-100">{recording.title}</CardTitle>
-                <CardDescription>
-                  Recorded {new Date(recording.createdAt).toLocaleString()} · {recording.plan} plan
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {recording.castUrl ? <RecordingPlayer castUrl={recording.castUrl} cols={recording.cols ?? 100} rows={recording.rows ?? 32} /> : null}
+        <div className="mt-6">
+          <RecorderCli apiBaseUrl={appUrl} uploadToken={uploadToken} />
+        </div>
+      </section>
 
-                <div className="mt-4 flex flex-wrap gap-3 text-sm">
-                  <Link href={recording.shareUrl} className="rounded-md border border-slate-700 px-3 py-2 hover:bg-slate-800">
-                    Open share page
+      <section className="mt-8 rounded-2xl border border-slate-800 bg-slate-950/70 p-6">
+        <div className="flex items-center gap-2 text-slate-100">
+          <Video className="h-5 w-5 text-emerald-400" />
+          <h2 className="text-xl font-semibold">Your hosted recordings</h2>
+        </div>
+
+        {recordings.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-400">
+            No uploads yet. Run `tr record --title "release walkthrough"` with your `TR_ACCESS_TOKEN` to create the
+            first hosted page.
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {recordings.map((recording) => (
+              <li
+                key={recording.id}
+                className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-sm text-slate-300"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-slate-100">{recording.title}</p>
+                    <p className="text-xs text-slate-500">
+                      {new Date(recording.createdAt).toLocaleString("en-US", {
+                        dateStyle: "medium",
+                        timeStyle: "short"
+                      })}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/r/${recording.id}`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-slate-500"
+                  >
+                    Open Playback
+                    <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
-                  {recording.castUrl ? (
-                    <a href={recording.castUrl} className="rounded-md border border-slate-700 px-3 py-2 hover:bg-slate-800">
-                      Download cast
-                    </a>
-                  ) : null}
-                  {recording.gifUrl ? (
-                    <a href={recording.gifUrl} className="rounded-md border border-slate-700 px-3 py-2 hover:bg-slate-800">
-                      Download GIF
-                    </a>
-                  ) : null}
-                  {recording.mp4Url ? (
-                    <a href={recording.mp4Url} className="rounded-md border border-slate-700 px-3 py-2 hover:bg-slate-800">
-                      Download MP4
-                    </a>
-                  ) : null}
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </section>
-      )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }

@@ -1,34 +1,33 @@
-import { NextRequest, NextResponse } from "next/server";
-import { parseOrderFromWebhook, verifyLemonSignature } from "@/lib/lemonsqueezy";
-import { upsertOrder } from "@/lib/storage";
+import { NextResponse } from "next/server";
 
-export async function POST(request: NextRequest) {
-  const signature = request.headers.get("x-signature");
+import {
+  entitlementFromWebhook,
+  parseWebhookPayload,
+  verifyWebhookSignature
+} from "@/lib/lemonsqueezy";
+import { upsertEntitlement } from "@/lib/storage";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
   const rawBody = await request.text();
+  const signature = request.headers.get("x-signature") ?? request.headers.get("X-Signature");
 
-  if (!verifyLemonSignature(rawBody, signature)) {
-    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  if (!verifyWebhookSignature(rawBody, signature)) {
+    return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
   }
 
-  let payload: unknown;
-  try {
-    payload = JSON.parse(rawBody) as unknown;
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  const payload = parseWebhookPayload(rawBody);
+  if (!payload) {
+    return NextResponse.json({ error: "Malformed webhook payload." }, { status: 400 });
   }
 
-  const order = parseOrderFromWebhook(payload);
-  if (!order) {
-    return NextResponse.json({ received: true, ignored: true });
+  if (payload.meta.event_name === "order_created" || payload.meta.event_name === "order_updated") {
+    const entitlement = entitlementFromWebhook(payload);
+    if (entitlement) {
+      await upsertEntitlement(entitlement);
+    }
   }
-
-  await upsertOrder({
-    orderId: order.orderId,
-    email: order.email,
-    status: order.status,
-    plan: order.plan,
-    eventName: order.eventName
-  });
 
   return NextResponse.json({ received: true });
 }
