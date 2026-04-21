@@ -1,18 +1,25 @@
 declare module "asciinema-player" {
-  type CreateOptions = {
+  type PlayerOptions = {
     autoPlay?: boolean;
-    preload?: boolean;
     fit?: "width" | "height" | "both" | "none";
-    terminalFontSize?: string;
+    preload?: boolean;
+    poster?: string;
+    theme?: string;
   };
 
-  type PlayerHandle = {
+  type PlayerInstance = {
     dispose?: () => void;
   };
 
-  const AsciinemaPlayer: {
-    create: (src: string, element: HTMLElement, options?: CreateOptions) => PlayerHandle;
+  export function create(
+    src: string,
+    element: HTMLElement,
+    options?: PlayerOptions
+  ): PlayerInstance;
+
+  const asciinemaPlayer: {
+    create: typeof create;
   };
 
-  export default AsciinemaPlayer;
+  export default asciinemaPlayer;
 }

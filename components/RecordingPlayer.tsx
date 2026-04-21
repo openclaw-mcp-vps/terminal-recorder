@@ -1,48 +1,84 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-interface RecordingPlayerProps {
-  castUrl: string;
-  cols?: number;
-  rows?: number;
-  autoPlay?: boolean;
-}
+type RecordingPlayerProps = {
+  castSrc: string;
+  gifSrc?: string | null;
+  mp4Src?: string | null;
+  poster?: string;
+};
 
-export function RecordingPlayer({ castUrl, cols = 100, rows = 32, autoPlay = false }: RecordingPlayerProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+export default function RecordingPlayer({
+  castSrc,
+  gifSrc,
+  mp4Src,
+  poster
+}: RecordingPlayerProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [rendered, setRendered] = useState(false);
 
   useEffect(() => {
-    let playerInstance: { dispose?: () => void } | undefined;
+    let mounted = true;
+    let dispose: (() => void) | undefined;
 
-    const mount = async () => {
+    const run = async () => {
       if (!containerRef.current) {
         return;
       }
 
-      containerRef.current.innerHTML = "";
-
-      const module = await import("asciinema-player");
-      playerInstance = module.default.create(castUrl, containerRef.current, {
-        autoPlay,
-        preload: true,
+      const player = await import("asciinema-player");
+      const created = player.create(castSrc, containerRef.current, {
+        theme: "asciinema",
         fit: "width",
-        cols,
-        rows,
-        terminalFontFamily: "var(--font-mono), monospace",
-        terminalFontSize: "14px",
-        theme: "asciinema"
-      });
+        autoPlay: false,
+        preload: true,
+        poster: poster ?? "npt:0:10"
+      }) as unknown as { dispose?: () => void };
+
+      if (mounted) {
+        setRendered(true);
+      }
+
+      dispose = created?.dispose;
     };
 
-    void mount();
+    void run();
 
     return () => {
-      if (playerInstance?.dispose) {
-        playerInstance.dispose();
+      mounted = false;
+      if (dispose) {
+        dispose();
+      }
+      if (containerRef.current) {
+        containerRef.current.innerHTML = "";
       }
     };
-  }, [autoPlay, castUrl, cols, rows]);
+  }, [castSrc, poster]);
 
-  return <div ref={containerRef} className="overflow-hidden rounded-lg border border-slate-800" />;
+  return (
+    <div className="space-y-4">
+      <div
+        ref={containerRef}
+        className="overflow-hidden rounded-xl border border-[#2d3a52] bg-[#0d1117]"
+      />
+
+      {!rendered && gifSrc ? (
+        <img
+          src={gifSrc}
+          alt="Animated terminal capture"
+          className="w-full rounded-lg border border-[#2d3a52]"
+        />
+      ) : null}
+
+      {mp4Src ? (
+        <video
+          controls
+          preload="metadata"
+          className="w-full rounded-lg border border-[#2d3a52]"
+          src={mp4Src}
+        />
+      ) : null}
+    </div>
+  );
 }

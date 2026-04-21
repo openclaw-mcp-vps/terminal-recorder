@@ -1,87 +1,79 @@
-import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
-import { z } from "zod";
+import { randomUUID } from "node:crypto";
 
-import { verifyAccessToken } from "@/lib/lemonsqueezy";
-import { saveRecording } from "@/lib/storage";
+import { NextRequest, NextResponse } from "next/server";
+
+import { getSessionFromRequest } from "@/lib/auth";
+import { createRecording, saveRecordingAsset } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
-const payloadSchema = z.object({
-  title: z.string().min(4).max(120)
-});
-
-async function resolveAuth() {
-  const cookieStore = await cookies();
-  const cookieToken = cookieStore.get("tr_access")?.value ?? null;
-
-  if (cookieToken) {
-    const claims = await verifyAccessToken(cookieToken);
-    if (claims) {
-      return claims;
-    }
+export async function POST(request: NextRequest) {
+  const session = await getSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Unauthorized. Set Bearer token or dashboard cookie." },
+      { status: 401 }
+    );
   }
 
-  return null;
-}
+  const formData = await request.formData();
+  const cast = formData.get("cast");
+  const gif = formData.get("gif");
+  const mp4 = formData.get("mp4");
+  const rawTitle = formData.get("title");
 
-export async function POST(request: Request) {
-  const auth = await resolveAuth();
-  if (!auth) {
-    const authHeader = request.headers.get("authorization");
-    if (!authHeader?.toLowerCase().startsWith("bearer ")) {
-      return NextResponse.json(
-        { error: "Unauthorized. Purchase required before uploads are enabled." },
-        { status: 401 }
-      );
-    }
-
-    const bearerToken = authHeader.slice("bearer ".length).trim();
-    const tokenClaims = await verifyAccessToken(bearerToken);
-    if (!tokenClaims) {
-      return NextResponse.json({ error: "Invalid access token." }, { status: 401 });
-    }
-
-    return handleUpload(request, tokenClaims.email);
-  }
-
-  return handleUpload(request, auth.email);
-}
-
-async function handleUpload(request: Request, ownerEmail: string) {
-  const form = await request.formData();
-
-  const titleResult = payloadSchema.safeParse({
-    title: form.get("title")
-  });
-
-  if (!titleResult.success) {
-    return NextResponse.json({ error: "Title is required and must be 4-120 chars." }, { status: 400 });
-  }
-
-  const cast = form.get("cast");
   if (!(cast instanceof File)) {
-    return NextResponse.json({ error: "Missing cast file." }, { status: 400 });
+    return NextResponse.json({ error: "Missing cast file in `cast` field." }, { status: 400 });
   }
 
-  const gif = form.get("gif");
-  const mp4 = form.get("mp4");
+  const recordingId = randomUUID();
 
-  const recording = await saveRecording({
-    title: titleResult.data.title,
-    ownerEmail,
-    cast: Buffer.from(await cast.arrayBuffer()),
-    gif: gif instanceof File ? Buffer.from(await gif.arrayBuffer()) : null,
-    mp4: mp4 instanceof File ? Buffer.from(await mp4.arrayBuffer()) : null
+  const castPath = await saveRecordingAsset({
+    recordingId,
+    fileName: "session.cast",
+    bytes: Buffer.from(await cast.arrayBuffer())
   });
+
+  const gifPath =
+    gif instanceof File
+      ? await saveRecordingAsset({
+          recordingId,
+          fileName: "session.gif",
+          bytes: Buffer.from(await gif.arrayBuffer())
+        })
+      : null;
+
+  const mp4Path =
+    mp4 instanceof File
+      ? await saveRecordingAsset({
+          recordingId,
+          fileName: "session.mp4",
+          bytes: Buffer.from(await mp4.arrayBuffer())
+        })
+      : null;
+
+  const recording = await createRecording({
+    recordingId,
+    ownerEmail: session.email,
+    title: typeof rawTitle === "string" ? rawTitle : "Terminal session",
+    castPath,
+    gifPath,
+    mp4Path,
+    plan: session.plan
+  });
+
+  const origin = request.nextUrl.origin;
 
   return NextResponse.json({
     id: recording.id,
     title: recording.title,
-    shareUrl: `/r/${recording.id}`,
-    castUrl: recording.castUrl,
-    gifUrl: recording.gifUrl,
-    mp4Url: recording.mp4Url,
-    createdAt: recording.createdAt
+    createdAt: recording.createdAt,
+    expiresAt: recording.expiresAt,
+    shareUrl: `${origin}/r/${recording.id}`,
+    assets: {
+      cast: `${origin}/api/recordings/${recording.id}/assets/cast`,
+      gif: gifPath ? `${origin}/api/recordings/${recording.id}/assets/gif` : null,
+      mp4: mp4Path ? `${origin}/api/recordings/${recording.id}/assets/mp4` : null
+    }
   });
 }

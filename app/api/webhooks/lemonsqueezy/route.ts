@@ -1,33 +1,44 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
-import {
-  entitlementFromWebhook,
-  parseWebhookPayload,
-  verifyWebhookSignature
-} from "@/lib/lemonsqueezy";
-import { upsertEntitlement } from "@/lib/storage";
+import { extractCheckoutEmail, type StripeWebhookEvent, verifyStripeSignature } from "@/lib/lemonsqueezy";
+import { upsertPaidCustomer } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
-  const rawBody = await request.text();
-  const signature = request.headers.get("x-signature") ?? request.headers.get("X-Signature");
+export async function POST(request: NextRequest) {
+  const payload = await request.text();
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
 
-  if (!verifyWebhookSignature(rawBody, signature)) {
-    return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
-  }
+  if (secret) {
+    const signature = request.headers.get("stripe-signature");
+    const valid = verifyStripeSignature({
+      payload,
+      signature,
+      secret
+    });
 
-  const payload = parseWebhookPayload(rawBody);
-  if (!payload) {
-    return NextResponse.json({ error: "Malformed webhook payload." }, { status: 400 });
-  }
-
-  if (payload.meta.event_name === "order_created" || payload.meta.event_name === "order_updated") {
-    const entitlement = entitlementFromWebhook(payload);
-    if (entitlement) {
-      await upsertEntitlement(entitlement);
+    if (!valid) {
+      return NextResponse.json({ error: "Invalid webhook signature." }, { status: 400 });
     }
   }
 
-  return NextResponse.json({ received: true });
+  let event: StripeWebhookEvent;
+  try {
+    event = JSON.parse(payload) as StripeWebhookEvent;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+  }
+
+  const email = extractCheckoutEmail(event);
+  if (!email) {
+    return NextResponse.json({ status: "ignored", reason: "Event does not include checkout email." });
+  }
+
+  await upsertPaidCustomer({
+    email,
+    source: "stripe",
+    eventId: event.id
+  });
+
+  return NextResponse.json({ status: "ok" });
 }

@@ -1,10 +1,17 @@
 [package]
-name = "tr"
+name = "terminal-recorder-cli"
 version = "0.1.0"
 edition = "2021"
-description = "Terminal Recorder CLI"
+license = "MIT"
+description = "CLI for recording terminal demos and uploading to Terminal Recorder"
+
+[[bin]]
+name = "tr"
+path = "src/main.rs"
 
 [dependencies]
-chrono = "0.4"
+anyhow = "1.0"
+clap = { version = "4.5", features = ["derive", "env"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "multipart", "rustls-tls"] }
-serde_json = "1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

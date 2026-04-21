@@ -1,6 +1,9 @@
-.next
 node_modules
+.next
+out
 .env
-.data
-*.log
+.env.local
+npm-debug.log*
+data/uploads
 cli/target
+recordings
